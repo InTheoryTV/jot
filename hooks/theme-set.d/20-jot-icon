@@ -1,0 +1,44 @@
+#!/bin/bash
+# Redraw Jot's launcher icon in the theme's colors, so it matches the
+# desktop in the app picker whether or not Jot is open. Jot's shipped
+# share/jot.svg stays the static default; this writes the themed copy
+# where it shadows any installed one (~/.local/share/icons beats
+# /usr/share/icons).
+#
+# Install with: omarchy hook install theme-set hooks/theme-set.d/20-jot-icon
+# $1 is the slug of the theme that was just set; the colors come from
+# omarchy-theme-color, the same resolver the app itself follows.
+
+set -u
+
+command -v jot >/dev/null 2>&1 || exit 0
+command -v omarchy-theme-color >/dev/null 2>&1 || exit 0
+
+ACCENT=$(omarchy-theme-color accent '#FFD60A')
+# The sheet wears the theme's surface, as it does inside the window.
+PAPER=$(omarchy-theme-color background '#101014')
+
+ICON=$HOME/.local/share/icons/hicolor/scalable/apps/jot.svg
+mkdir -p "${ICON%/*}"
+
+cat > "$ICON" <<EOF
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="$ACCENT"/>
+  <rect x="13" y="10" width="27" height="40" rx="3" fill="$PAPER"/>
+  <rect x="18" y="17" width="17" height="3" rx="1.5" fill="$ACCENT"/>
+  <rect x="18" y="24" width="17" height="3" rx="1.5" fill="$ACCENT"/>
+  <rect x="18" y="31" width="11" height="3" rx="1.5" fill="$ACCENT"/>
+  <g transform="rotate(45 46 40)">
+    <rect x="43" y="20" width="6" height="24" fill="$PAPER"/>
+    <rect x="43" y="17" width="6" height="3" fill="$PAPER"/>
+    <path d="M43 44h6l-3 6z" fill="$PAPER"/>
+  </g>
+</svg>
+EOF
+
+# Some icon loaders (the GTK ones) read a cache file rather than the
+# folder.
+command -v gtk-update-icon-cache >/dev/null 2>&1 \
+  && gtk-update-icon-cache -q "${ICON%/scalable/apps/*}" 2>/dev/null
+
+exit 0

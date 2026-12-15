@@ -13,6 +13,18 @@ full disk or a read-only folder fails the save instead of truncating a note.
 The window follows the desktop's Omarchy theme and language live, including
 right-to-left layouts, and its corners match Hyprland's rounding.
 
+Jot's launcher icon follows the theme too. Install its hook once:
+
+```sh
+omarchy hook install theme-set hooks/theme-set.d/20-jot-icon
+```
+
+It redraws the icon (accent square, sheet in the theme's surface) under
+`~/.local/share/icons` whenever the theme changes, where it shadows any
+installed copy — so a reinstall of Jot restores the default icon until
+the next theme change, or until you run the hook's script again. The
+app picker picks the new drawing up when it reloads its icons.
+
 When Omarchy has a default coding agent, a **Send to agent** button appears
 under the editor: it hands the whole note to that agent as its opening
 prompt, through Omarchy's own prompt channel and as an argument rather than
