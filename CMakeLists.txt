@@ -9,7 +9,9 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Test)
+# No DBus: the theme watch reads Hyprland's event socket directly, so linking
+# Qt6::DBus would only cost a library and a thread.
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 Test)
 
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.
@@ -18,7 +20,7 @@ list(REMOVE_ITEM jot_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(jot_core STATIC ${jot_sources})
 target_include_directories(jot_core PUBLIC src)
 target_link_libraries(jot_core PUBLIC
-  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
+  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 target_compile_options(jot_core PUBLIC -Wall -Wextra)
 
 add_executable(jot src/main.cpp src/resources.qrc)
@@ -30,6 +32,12 @@ add_executable(jot_tests tests/jot_tests.cpp src/resources.qrc)
 target_link_libraries(jot_tests PRIVATE jot_core Qt6::Test)
 add_test(NAME jot_tests COMMAND jot_tests)
 set_tests_properties(jot_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+
+# The window is built from QML at run time, so the binary holds no strings a
+# crash report couldn't do without.
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+  target_link_options(jot PRIVATE LINKER:-s)
+endif()
 
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.
