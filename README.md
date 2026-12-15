@@ -1,0 +1,43 @@
+# Jot
+
+Offline notes for Omarchy. One window, plain text, nothing to configure.
+
+![Jot](docs/screenshot.png)
+
+Every note is a UTF-8 `.txt` file in `~/.local/share/jot/`. Jot never talks
+to the network, and your notes stay readable by any editor, backup tool, or
+sync daemon. The first line of a note is its title and the row in the list;
+saving is automatic a beat after you stop typing, written atomically so a
+full disk or a read-only folder fails the save instead of truncating a note.
+
+The window follows the desktop's Omarchy theme and language live, including
+right-to-left layouts, and its corners match Hyprland's rounding.
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+N` | New note |
+| `Ctrl+F` | Search notes (Escape clears) |
+| `Alt+Up` / `Alt+Down` | Previous / next note |
+| `Ctrl+Delete` | Delete the note (asks; Enter confirms, Escape keeps it) |
+| `Ctrl+S` | Save now (saving is automatic) |
+| `F1` or `Ctrl+?` | Show or hide the shortcuts |
+| `Ctrl+Q` / `Ctrl+W` | Quit / close (the last keystrokes are saved first) |
+
+Because Jot is an app you type into, every shortcut carries a modifier and
+the editor keeps all the bare keys.
+
+## Building
+
+```sh
+bin/build   # cmake into build/
+bin/test    # builds, then runs the tests offscreen
+```
+
+`cmake --install build --prefix ~/.local` puts Jot in the Omarchy app
+launcher (`Super + Space`) for this user.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

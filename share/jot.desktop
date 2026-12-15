@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Jot
+Comment=Offline plain-text notes
+Exec=jot
+Icon=jot
+Terminal=false
+Categories=Utility;TextEditor;
+StartupWMClass=jot
