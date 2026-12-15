@@ -21,7 +21,7 @@ jobs:
       - name: Install git for the checkout
         run: pacman -Syu --noconfirm --needed git
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install the app's dependencies
         # A personal repo for now, so the list is inlined; if jot lands in
