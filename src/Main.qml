@@ -29,6 +29,11 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Down"; onActivated: backend.moveSelection(1) }
     Shortcut { sequence: "Ctrl+Delete"; enabled: backend.currentId !== ""; onActivated: deleteDialog.open() }
     Shortcut { sequence: "Ctrl+S"; onActivated: backend.saveNow() }
+    Shortcut {
+        sequence: "Ctrl+Return"
+        enabled: agent.available && editor.text.trim().length > 0
+        onActivated: agent.send(backend.currentText)
+    }
     Shortcut { sequence: "F1"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
@@ -233,6 +238,24 @@ ApplicationWindow {
                                                           : (theme.colors.muted || theme.foreground)
                             }
                             Item { Layout.fillWidth: true }
+
+                            // The whole note, handed to the default coding
+                            // agent through Omarchy's prompt channel; the
+                            // note text travels as an argument, never as a
+                            // copy, so nothing leaves unless the agent answers.
+                            Button {
+                                id: agentButton
+                                objectName: "agentButton"
+                                text: qsTr("Send to agent")
+                                visible: agent.available
+                                // editor.text, not backend.currentText: the
+                                // backend takes typing but never re-notifies
+                                // it, so only the editor knows word by word.
+                                enabled: editor.text.trim().length > 0
+                                focusPolicy: Qt.NoFocus
+                                Material.roundedScale: Math.min(4, theme.radius)
+                                onClicked: agent.send(backend.currentText)
+                            }
                         }
                     }
                 }
@@ -347,6 +370,7 @@ ApplicationWindow {
                     { keys: "Alt+Up / Alt+Down", action: qsTr("Previous or next note") },
                     { keys: "Ctrl+Delete", action: qsTr("Delete the note") },
                     { keys: "Ctrl+S", action: qsTr("Save now") },
+                    { keys: "Ctrl+Enter", action: qsTr("Send the note to the agent") },
                     { keys: "F1 / Ctrl+?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Ctrl+Q", action: qsTr("Quit") }
                 ]

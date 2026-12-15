@@ -13,6 +13,13 @@ full disk or a read-only folder fails the save instead of truncating a note.
 The window follows the desktop's Omarchy theme and language live, including
 right-to-left layouts, and its corners match Hyprland's rounding.
 
+When Omarchy has a default coding agent, a **Send to agent** button appears
+under the editor: it hands the whole note to that agent as its opening
+prompt, through Omarchy's own prompt channel and as an argument rather than
+a copy, so the clipboard stays yours. Jot itself stays offline; the agent
+chooses what to do with the text from there. Off Omarchy the button hides
+itself.
+
 ## Shortcuts
 
 | Key | Action |
@@ -22,6 +29,7 @@ right-to-left layouts, and its corners match Hyprland's rounding.
 | `Alt+Up` / `Alt+Down` | Previous / next note |
 | `Ctrl+Delete` | Delete the note (asks; Enter confirms, Escape keeps it) |
 | `Ctrl+S` | Save now (saving is automatic) |
+| `Ctrl+Enter` | Send the whole note to the default coding agent (the button does the same) |
 | `F1` or `Ctrl+?` | Show or hide the shortcuts |
 | `Ctrl+Q` / `Ctrl+W` | Quit / close (the last keystrokes are saved first) |
 

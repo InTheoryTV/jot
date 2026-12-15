@@ -13,6 +13,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "agent.h"
 #include "backend.h"
 #include "theme.h"
 #include "translator.h"
@@ -208,6 +209,25 @@ private slots:
         const QVariantMap row = backend.notes().first().toMap();
         QCOMPARE(row.value("title"), QString("Groceries"));
         QCOMPARE(row.value("snippet"), QString("Oat milk Eggs"));
+    }
+
+    void agentHandsTheWholeNoteToOmarchysPromptCommand() {
+        QTemporaryDir dir;
+        // A stand-in for Omarchy's prompt command, one that writes what it
+        // is handed instead of opening an agent.
+        const QString promptFile = dir.path() + "/prompt";
+        const QString command = dir.path() + "/fake-prompt";
+        QVERIFY(write(command, "#!/bin/sh\nprintf '%s' \"$1\" > '" + promptFile.toUtf8() + "'\n"));
+        QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+
+        Agent agent(command);
+        QVERIFY(agent.available());
+        agent.send("  \n "); // An empty note sends nothing.
+        QCOMPARE(QFile::exists(promptFile), false);
+
+        agent.send("Groceries\nOat milk\nEggs");
+        QTRY_VERIFY(QFile::exists(promptFile));
+        QCOMPARE(QString::fromUtf8(readAll(promptFile)), QString("Groceries\nOat milk\nEggs"));
     }
 
     void titleIsTheFirstLineWithWords() {
@@ -580,11 +600,13 @@ private slots:
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path() + "/theme");
         Backend backend(dir.path() + "/notes");
+        Agent agent(dir.path() + "/fake-prompt");
 
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("agent", &agent);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -593,6 +615,10 @@ private slots:
 
         QVERIFY(item(window->contentItem(), "emptyMessage")->property("visible").toBool());
         QVERIFY(item(window->contentItem(), "noNote")->property("visible").toBool());
+
+        // No agentButton checks here: with no note the editor's page is the
+        // hidden one of the StackLayout, and a hidden page reports its whole
+        // subtree invisible. The button itself is driven in the next test.
 
         QCoreApplication::removeTranslator(&translator);
     }
@@ -603,6 +629,13 @@ private slots:
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path() + "/theme");
         Backend backend(dir.path() + "/notes");
+        // A stand-in for Omarchy's prompt command: the test clicks the button
+        // and reads what it was handed, without an agent being opened.
+        const QString promptFile = dir.path() + "/prompt";
+        const QString promptCommand = dir.path() + "/fake-prompt";
+        QVERIFY(write(promptCommand, "#!/bin/sh\nprintf '%s' \"$1\" > '" + promptFile.toUtf8() + "'\n"));
+        QFile::setPermissions(promptCommand, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        Agent agent(promptCommand);
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -613,6 +646,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("agent", &agent);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -643,9 +677,20 @@ private slots:
         QCOMPARE(title->property("text").toString(), QString("Groceries"));
         QCOMPARE(item(window->contentItem(), "noNote")->property("visible").toBool(), false);
 
+        // The Send to agent button hands the whole note, the newline and
+        // all, to Omarchy's prompt command as one argument.
+        auto *agentButton = item(window->contentItem(), "agentButton");
+        QVERIFY(agentButton);
+        QTRY_VERIFY(agentButton->property("visible").toBool());
+        QTRY_VERIFY(agentButton->property("enabled").toBool());
+        QMetaObject::invokeMethod(agentButton, "click");
+        QTRY_COMPARE(QString::fromUtf8(readAll(promptFile)), QString("Groceries\nOat milk"));
+
         // A second note, then Alt+Down and Alt+Up walk between them: the
         // newest note is on top, so Down reaches the older one.
         QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
+        // A brand-new note holds no words yet, so the agent button waits.
+        QCOMPARE(agentButton->property("enabled").toBool(), false);
         typeText(window, "Ideas");
         QTRY_VERIFY(!backend.dirty());
         QCOMPARE(backend.notes().size(), 2);
