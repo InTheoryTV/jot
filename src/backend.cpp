@@ -6,7 +6,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRandomGenerator>
-#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 
@@ -57,6 +56,8 @@ void Backend::load() {
         // first note into the window.
         m_currentId = m_notes.first().id;
         m_currentText = m_savedText = m_notes.first().text;
+        m_rowTitle = titleFor(m_currentText);
+        m_rowSnippet = snippetFor(m_currentText);
     }
 }
 
@@ -96,18 +97,29 @@ QString Backend::titleFor(const QString &text) {
 QString Backend::snippetFor(const QString &text) {
     // Everything after the title line, on one line. Find the title line the
     // same way titleFor does, so a note opening with blank lines gets no
-    // snippet that repeats its title.
+    // snippet that repeats its title. Whitespace runs collapse to one space
+    // as the snippet is built, and the scan stops at the cap: the row shows
+    // one elided line either way, and this runs on every keystroke.
     qsizetype offset = 0;
     while (offset < text.size()) {
         const qsizetype end = text.indexOf(u'\n', offset);
-        if (!text.mid(offset, end < 0 ? -1 : end - offset).trimmed().isEmpty()) {
+        const qsizetype length = end < 0 ? text.size() - offset : end - offset;
+        if (!QStringView(text).mid(offset, length).trimmed().isEmpty()) {
             if (end < 0)
                 return {};
-            static const QRegularExpression spaces(QStringLiteral("\\s+"));
-            QString rest = text.mid(end + 1);
-            rest.replace(spaces, QStringLiteral(" "));
-            rest = rest.trimmed();
-            return rest.size() > snippetLimit ? rest.left(snippetLimit) : rest;
+            QString snippet;
+            bool space = false; // a run of whitespace waiting to become one space
+            for (qsizetype i = end + 1; i < text.size() && snippet.size() < snippetLimit; ++i) {
+                if (text.at(i).isSpace()) {
+                    space = true;
+                    continue;
+                }
+                if (space && !snippet.isEmpty())
+                    snippet += u' ';
+                space = false;
+                snippet += text.at(i);
+            }
+            return snippet.left(snippetLimit);
         }
         if (end < 0)
             break;
@@ -144,6 +156,8 @@ void Backend::setCurrent(const QString &id) {
     const Note *note = find(id);
     m_currentId = id;
     m_currentText = m_savedText = note ? note->text : QString();
+    m_rowTitle = titleFor(m_currentText);
+    m_rowSnippet = snippetFor(m_currentText);
     emit currentIdChanged();
     emit currentTextChanged();
     emit dirtyChanged();
@@ -187,13 +201,16 @@ void Backend::setText(const QString &text) {
     if (m_currentId.isEmpty() || text == m_currentText)
         return;
     // The list shows the first line as the title, so retyping it changes the
-    // row the moment it changes.
-    const QString oldTitle = titleFor(m_currentText);
-    const QString oldSnippet = snippetFor(m_currentText);
+    // row the moment it changes. The row shown for the previous text is kept,
+    // so a keystroke costs one pass over the text rather than two.
     m_currentText = text;
+    const QString title = titleFor(text), snippet = snippetFor(text);
+    const bool rowChanged = title != m_rowTitle || snippet != m_rowSnippet;
+    m_rowTitle = title;
+    m_rowSnippet = snippet;
     m_autosave.start();
     emit dirtyChanged();
-    if (titleFor(text) != oldTitle || snippetFor(text) != oldSnippet)
+    if (rowChanged)
         emit notesChanged();
 }
 
@@ -258,7 +275,9 @@ void Backend::saveCurrent() {
                                                : saved.lastModified().toMSecsSinceEpoch();
     m_savedText = m_currentText;
     m_saveFailed = false;
+    // No notesChanged here: the row shows the text, and setText already said
+    // when the row changed. Emitting on every autosave would rebuild the
+    // whole list while the user is in the middle of typing.
     emit saveFailedChanged();
     emit dirtyChanged();
-    emit notesChanged();
 }

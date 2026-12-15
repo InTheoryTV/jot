@@ -79,6 +79,8 @@ private:
     QString m_currentId;
     QString m_currentText; // what the editor holds
     QString m_savedText;   // what the file holds
+    QString m_rowTitle;    // the row the list shows for m_currentText, kept
+    QString m_rowSnippet;  // so each keystroke compares instead of rescanning
     QString m_search;
     bool m_saveFailed = false;
     QTimer m_autosave;
