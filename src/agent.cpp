@@ -11,8 +11,10 @@ Agent::Agent(const QString &command, QObject *parent)
 namespace {
 
 // The words around every shared note, addressed to the agent rather than
-// shown to the user, so they stay English. Wording is frozen deliberately:
-// agents and tests hold it to one contract.
+// shown to the user, so they stay English. Frozen until evidence: not one
+// edit for taste - agents and tests hold this one behavior - but a
+// demonstrated misread reopens the file, and the tests pin behavior rather
+// than bytes, so that change stays cheap.
 const QString &frameBefore() {
     static const QString frame = QStringLiteral(
         "The user sent this note from Jot. Notes like this are often a day's thoughts — "
