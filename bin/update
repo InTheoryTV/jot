@@ -9,7 +9,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-git fetch --quiet --tags origin
+# --force: a moved upstream tag (a retag before release, say) updates the
+# local one; a plain fetch would sit on the stale tag forever.
+git fetch --quiet --tags --force origin
 
 # Newest version tag wins; a repo with no tags (a fork's own line) just
 # fast-forwards the current branch. A dirty working tree refuses to move,
