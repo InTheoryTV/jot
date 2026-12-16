@@ -56,15 +56,31 @@ the editor keeps all the bare keys. The shortcut list also opens itself once
 over a fresh, empty install, and hides behind the `?` in the status row for
 anyone who never guesses the key.
 
-## Building
+## Install
+
+```sh
+git clone https://github.com/InTheoryTV/jot ~/.local/src/jot
+cd ~/.local/src/jot
+bin/build                                # cmake into build/
+cmake --install build --prefix ~/.local  # puts Jot in the launcher (Super + Space)
+```
+
+Or tell your agent: install jot.
+
+## Update
+
+Nothing updates by itself — Jot installs no daemon and no schedule. Say
+*update jot* to your agent, or run `jot-update`: it checks out the newest
+version tag, rebuilds, and reinstalls for you. The clone you installed
+from is the update channel, and if you deleted it, `jot-update` clones it
+back to `~/.local/src/jot` first.
+
+## Building from source
 
 ```sh
 bin/build   # cmake into build/
 bin/test    # builds, then runs the tests offscreen
 ```
-
-`cmake --install build --prefix ~/.local` puts Jot in the Omarchy app
-launcher (`Super + Space`) for this user.
 
 ## License
 

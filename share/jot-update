@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+
+# jot-update: bring Jot up to date. Installed beside jot itself, so the
+# command exists even if the source clone has been deleted; when it is
+# gone, the clone is rebuilt from GitHub first. Nothing ever runs this
+# automatically.
+
+repo="${HOME}/.local/src/jot"
+source_url="https://github.com/InTheoryTV/jot.git"
+
+if [[ ! -d "${repo}/.git" ]]; then
+  mkdir -p "$(dirname "${repo}")"
+  echo "jot: the source clone at ${repo} is gone; cloning it again"
+  git clone --quiet "${source_url}" "${repo}"
+fi
+
+exec "${repo}/bin/update"

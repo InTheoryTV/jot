@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+
+# Update Jot: fetch, stand on the newest version tag, rebuild, reinstall
+# into ~/.local. Run by a person or an agent, never by itself: Jot installs
+# no daemon and no timer. jot-update, installed with the app, is the copy
+# anyone can call even when this clone is gone.
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+git fetch --quiet --tags origin
+
+# Newest version tag wins; a repo with no tags (a fork's own line) just
+# fast-forwards the current branch. A dirty working tree refuses to move,
+# which is the answer an agent should hear rather than a silent stash.
+latest="$(git tag --list 'v*' --sort=-v:refname | head -1)"
+if [[ -n "$latest" ]]; then
+  current="$(git describe --tags --exact-match 2>/dev/null || true)"
+  if [[ "$current" != "$latest" ]]; then
+    git checkout --quiet "$latest"
+    echo "jot: now on $latest"
+  else
+    echo "jot: already on $latest"
+  fi
+else
+  git pull --ff-only --quiet
+fi
+
+"$root/bin/build"
+cmake --install "$root/build" --prefix "$HOME/.local" >/dev/null
+echo "installed: $("${root}/build/jot" --version)"
