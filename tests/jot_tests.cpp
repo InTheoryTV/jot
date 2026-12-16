@@ -227,7 +227,14 @@ private slots:
 
         agent.send("Groceries\nOat milk\nEggs");
         QTRY_VERIFY(QFile::exists(promptFile));
-        QCOMPARE(QString::fromUtf8(readAll(promptFile)), QString("Groceries\nOat milk\nEggs"));
+        // The whole note arrives intact, framed: an introduction addressed
+        // to the agent before it, and the note set apart inside a tag, so
+        // tasks written in the note are the user's words, not commands.
+        const QString received = QString::fromUtf8(readAll(promptFile));
+        QVERIFY(received.contains("Groceries\nOat milk\nEggs"));
+        QVERIFY(received.startsWith("The user chose to share this note"));
+        QVERIFY(received.indexOf(QStringLiteral("<note>\nGroceries")) > 0);
+        QVERIFY(received.endsWith(QStringLiteral("Eggs\n</note>")));
     }
 
     void titleIsTheFirstLineWithWords() {
@@ -750,7 +757,9 @@ private slots:
         QTRY_VERIFY(agentButton->property("visible").toBool());
         QTRY_VERIFY(agentButton->property("enabled").toBool());
         QMetaObject::invokeMethod(agentButton, "click");
-        QTRY_COMPARE(QString::fromUtf8(readAll(promptFile)), QString("Groceries\nOat milk"));
+        // Framed on the way out, intact inside it (Agent's own test checks
+        // the frame; this one checks the click wired the whole note to it).
+        QTRY_VERIFY(QString::fromUtf8(readAll(promptFile)).contains("Groceries\nOat milk"));
 
         // A second note, then Alt+Down and Alt+Up walk between them: the
         // newest note is on top, so Down reaches the older one.

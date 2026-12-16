@@ -17,8 +17,9 @@ public:
 
     bool available() const { return !m_command.isEmpty(); }
 
-    // Hands the whole note to the agent as its opening prompt. The command
-    // is detached: the agent stays up whatever the note does afterwards.
+    // Hands the whole note to the agent as its opening prompt, framed as
+    // shared context rather than an instruction. The command is detached:
+    // the agent stays up whatever the note does afterwards.
     Q_INVOKABLE void send(const QString &text);
 
 private:
