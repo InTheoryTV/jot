@@ -52,7 +52,9 @@ itself.
 | `Ctrl+Q` / `Ctrl+W` | Quit / close (the last keystrokes are saved first) |
 
 Because Jot is an app you type into, every shortcut carries a modifier and
-the editor keeps all the bare keys.
+the editor keeps all the bare keys. The shortcut list also opens itself once
+over a fresh, empty install, and hides behind the `?` in the status row for
+anyone who never guesses the key.
 
 ## Building
 

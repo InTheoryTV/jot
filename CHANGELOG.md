@@ -8,7 +8,8 @@ First release.
   `~/.local/share/jot/`, first line the title, atomic autosave a beat after
   you stop typing.
 - Search, `Ctrl+N`, `Alt+Up/Down`, delete with confirmation; `F1` for the
-  shortcuts.
+  shortcuts — which open on their own over a fresh, empty install, and hide
+  behind a `?` in the status row for anyone who never guesses the key.
 - Follows the Omarchy theme (colors, light/dark, Hyprland corner rounding),
   language (including right-to-left), and the launcher icon on every theme
   change with the shipped `theme-set` hook.

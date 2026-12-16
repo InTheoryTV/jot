@@ -21,6 +21,12 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
 
+    // A fresh install, nothing to type into yet: say what the keys are once,
+    // on the one screen where nobody could know them. Launches that have
+    // notes to show never see this unprompted.
+    Component.onCompleted: if (backend.notes.length === 0)
+        help.open()
+
     // Jot is an app you type into, so every shortcut carries a modifier and
     // the editor keeps the bare keys.
     Shortcut { sequence: "Ctrl+N"; onActivated: { backend.newNote(); editor.forceActiveFocus() } }
@@ -260,6 +266,18 @@ ApplicationWindow {
                                 focusPolicy: Qt.NoFocus
                                 Material.roundedScale: Math.min(4, theme.radius)
                                 onClicked: agent.send(backend.currentText)
+                            }
+
+                            // The same help F1 opens, findable by an eye
+                            // that never read a README.
+                            Button {
+                                id: helpButton
+                                objectName: "helpButton"
+                                text: "?"
+                                flat: true
+                                focusPolicy: Qt.NoFocus
+                                Material.roundedScale: Math.min(4, theme.radius)
+                                onClicked: help.open()
                             }
                         }
                     }

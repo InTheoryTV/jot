@@ -686,6 +686,14 @@ private slots:
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
 
+        // A fresh, empty launch opens the help on its own: the keys must
+        // meet the user somewhere before anyone could know F1.
+        auto *welcome = window->findChild<QObject *>("help");
+        QVERIFY(welcome);
+        QTRY_VERIFY(welcome->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!welcome->property("visible").toBool());
+
         QVERIFY(item(window->contentItem(), "emptyMessage")->property("visible").toBool());
         QVERIFY(item(window->contentItem(), "noNote")->property("visible").toBool());
 
@@ -728,6 +736,14 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
+        // The empty launch opened the help by itself; dismiss it the way a
+        // user who has just read it would.
+        auto *welcome = window->findChild<QObject *>("help");
+        QVERIFY(welcome);
+        QTRY_VERIFY(welcome->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!welcome->property("visible").toBool());
+
         // The New button's caption reads on the accent: black on the fallback
         // yellow.
         auto *newButton = item(window->contentItem(), "newButton");
@@ -760,6 +776,15 @@ private slots:
         // Framed on the way out, intact inside it (Agent's own test checks
         // the frame; this one checks the click wired the whole note to it).
         QTRY_VERIFY(QString::fromUtf8(readAll(promptFile)).contains("Groceries\nOat milk"));
+
+        // The ? button opens the same help for eyes that never read a
+        // README; Escape closes it.
+        auto *helpButton = item(window->contentItem(), "helpButton");
+        QVERIFY(helpButton);
+        QMetaObject::invokeMethod(helpButton, "click");
+        QTRY_VERIFY(welcome->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!welcome->property("visible").toBool());
 
         // A second note, then Alt+Down and Alt+Up walk between them: the
         // newest note is on top, so Down reaches the older one.
