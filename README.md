@@ -31,10 +31,11 @@ app picker picks the new drawing up when it reloads its icons.
 When Omarchy has a default coding agent, a **Send to agent** button appears
 under the editor: it hands the whole note to that agent as its opening
 prompt, through Omarchy's own prompt channel and as an argument rather than
-a copy, so the clipboard stays yours. It arrives framed: a few lines
-addressed to the agent, introducing the note as context the user chose to
-share rather than a task to run, so an item in a list is not mistaken for
-an order until you say so. Jot itself stays offline; the agent
+a copy, so the clipboard stays yours. It arrives framed: a steady
+introduction tells the agent the note is a day's thoughts rather than a
+list of orders, and asks it to read the room, mark its guesses, and let
+you lead. The note rides inside a per-send random tag so nothing in its
+own text — not even a quoted `</note>` — can break it out of the frame. Jot itself stays offline; the agent
 chooses what to do with the text from there. Off Omarchy the button hides
 itself.
 

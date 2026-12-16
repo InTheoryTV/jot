@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 — 2026-12-16
+
+- Send-to-agent framing rewritten: the agent is told the note is a day's
+  thoughts to read, sort only if it looks like sorting, and leave alone if
+  it looks like material — the user leads.
+- The note now rides inside a per-send random tag (`<note-xxxx>`), chosen
+  so the note cannot contain either side of it; a quoted `</note>` can no
+  longer close the frame early. Send path unchanged.
+
 ## 0.1.0 — 2026-12-16
 
 First release.
