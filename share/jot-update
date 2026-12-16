@@ -15,4 +15,9 @@ if [[ ! -d "${repo}/.git" ]]; then
   git clone --quiet "${source_url}" "${repo}"
 fi
 
+# Pull the clone back onto its default branch first: an earlier update left
+# it standing on a tag whose tree may not hold bin/update at all (this
+# script's own history started one such tag back), and a command cannot
+# bootstrap from a file its previous run deleted.
+git -C "${repo}" checkout --quiet master 2>/dev/null || git -C "${repo}" checkout --quiet main
 exec "${repo}/bin/update"
