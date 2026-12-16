@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.1.0 — 2026-12-16
+
+First release.
+
+- One window, offline plain-text notes: every note a UTF-8 `.txt` file in
+  `~/.local/share/jot/`, first line the title, atomic autosave a beat after
+  you stop typing.
+- Search, `Ctrl+N`, `Alt+Up/Down`, delete with confirmation; `F1` for the
+  shortcuts.
+- Follows the Omarchy theme (colors, light/dark, Hyprland corner rounding),
+  language (including right-to-left), and the launcher icon on every theme
+  change with the shipped `theme-set` hook.
+- **Send to agent** (`Ctrl+Enter`): the whole note goes to the Omarchy
+  default coding agent through `omarchy-agent-prompt`, framed as shared
+  context rather than a command; no clipboard, nothing over the network by
+  Jot.
+- The notes folder is watched: clean notes follow edits made elsewhere,
+  unsaved typing is never overruled by the disk.
+- `jot --version`, `jot --help`.

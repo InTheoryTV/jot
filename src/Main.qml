@@ -392,6 +392,14 @@ ApplicationWindow {
                     Label { text: modelData.action }
                 }
             }
+
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 8
+                text: "Jot " + Qt.application.version
+                font.pixelSize: 11
+                color: theme.colors.muted || theme.foreground
+            }
         }
     }
 }

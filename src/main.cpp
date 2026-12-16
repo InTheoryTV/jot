@@ -10,15 +10,33 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <cstdio>
+
 #include "agent.h"
 #include "backend.h"
 #include "theme.h"
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+    // Answered before the GUI exists, so jot --version works over ssh and
+    // on a machine with no display.
+    const QStringList args(argv + 1, argv + argc);
+    if (args.contains(QStringLiteral("--version"))) {
+        fputs("jot " JOT_VERSION "\n", stdout);
+        return 0;
+    }
+    if (args.contains(QStringLiteral("--help"))) {
+        fputs("jot " JOT_VERSION " - offline plain-text notes for Omarchy\n"
+              "Notes are UTF-8 .txt files in ~/.local/share/jot.\n\n"
+              "  --version  print the version and exit\n"
+              "  --help     print this message and exit\n",
+              stdout);
+        return 0;
+    }
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("jot");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(QStringLiteral(JOT_VERSION));
 
     // Matches the window to jot.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
