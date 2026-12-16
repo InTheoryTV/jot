@@ -405,6 +405,72 @@ private slots:
         QCOMPARE(QString::fromUtf8(readAll(notes + "/" + noteFiles(notes).first())), QString("hello"));
     }
 
+    void aDeleteThatFailsKeepsTheNote() {
+        QTemporaryDir dir;
+        const QString notes = dir.path() + "/notes";
+        QVERIFY(QDir().mkpath(notes));
+        Backend backend(notes);
+        backend.newNote();
+        backend.setText("stubborn");
+        backend.saveNow();
+
+        // Removing a file needs write on the folder. When that fails, the
+        // note stays where the user can see it, and the status says so,
+        // instead of the note coming back after the next start.
+        QFile::setPermissions(notes, QFile::ReadOwner | QFile::ExeOwner);
+        backend.deleteCurrent();
+        QCOMPARE(backend.notes().size(), 1);
+        QVERIFY(backend.saveFailed());
+        QCOMPARE(noteFiles(notes).size(), 1);
+
+        QFile::setPermissions(notes, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        backend.deleteCurrent();
+        QCOMPARE(backend.notes().size(), 0);
+        QVERIFY(!backend.saveFailed());
+        QVERIFY(noteFiles(notes).isEmpty());
+    }
+
+    void editsFromAnotherEditorAreAdopted() {
+        QTemporaryDir dir;
+        const QString notes = dir.path() + "/notes";
+        QVERIFY(QDir().mkpath(notes));
+        QVERIFY(write(notes + "/one.txt", "first draft"));
+        Backend backend(notes);
+        QCOMPARE(backend.currentText(), QString("first draft"));
+
+        // A rewrite in place moves the open note, its row, and its title.
+        QVERIFY(write(notes + "/one.txt", "edited elsewhere"));
+        QTRY_COMPARE(backend.currentText(), QString("edited elsewhere"));
+        QVERIFY(!backend.dirty());
+        QTRY_COMPARE(backend.notes().first().toMap().value("title"), QString("edited elsewhere"));
+        QTRY_COMPARE(backend.currentTitle(), QString("edited elsewhere"));
+
+        // A note written elsewhere joins the list; one removed leaves it.
+        QVERIFY(write(notes + "/two.txt", "from another editor"));
+        QTRY_COMPARE(backend.notes().size(), 2);
+        QVERIFY(QFile::remove(notes + "/two.txt"));
+        QTRY_COMPARE(backend.notes().size(), 1);
+    }
+
+    void unsavedTypingIsNeverOverriddenByTheDisk() {
+        QTemporaryDir dir;
+        const QString notes = dir.path() + "/notes";
+        QVERIFY(QDir().mkpath(notes));
+        QVERIFY(write(notes + "/one.txt", "first draft"));
+        Backend backend(notes);
+        backend.setText("mine, unsaved");
+        QVERIFY(backend.dirty());
+
+        // The disk stirs while the typing is unsaved: the watch runs, but
+        // the note in hand keeps what the user typed — and when that typing
+        // lands, the disk holds it. (The 600 ms autosave may or may not have
+        // fired by either check; neither may change the text.)
+        QVERIFY(write(notes + "/two.txt", "a neighbor arrives"));
+        QTRY_COMPARE(backend.notes().size(), 2);
+        QCOMPARE(backend.currentText(), QString("mine, unsaved"));
+        QTRY_VERIFY(readAll(notes + "/one.txt").contains("mine, unsaved"));
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());

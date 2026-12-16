@@ -4,18 +4,23 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QFileSystemWatcher>
 #include <QTimer>
 #include <QVariantList>
 
 // Jot's notes are plain UTF-8 text files in one folder (~/.local/share/jot),
 // so the user can back them up or sync them with anything. All of them are
 // held in memory: they are small, and the window reacts to every keystroke.
+// The folder is watched, so a clean note follows an edit made elsewhere; a
+// note with unsaved typing is the one case where Jot, and Jot alone, wins.
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList notes READ notes NOTIFY notesChanged)
     Q_PROPERTY(QString currentId READ currentId NOTIFY currentIdChanged)
     Q_PROPERTY(QString currentText READ currentText NOTIFY currentTextChanged)
-    Q_PROPERTY(QString currentTitle READ currentTitle NOTIFY currentTextChanged)
+    // The first line, kept current by setText and the disk watch; it changes
+    // with notesChanged, never on the keystroke alone.
+    Q_PROPERTY(QString currentTitle READ currentTitle NOTIFY notesChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
     Q_PROPERTY(bool saveFailed READ saveFailed NOTIFY saveFailedChanged)
@@ -27,7 +32,7 @@ public:
     QVariantList notes() const;
     QString currentId() const { return m_currentId; }
     QString currentText() const { return m_currentText; }
-    QString currentTitle() const { return titleFor(m_currentText); }
+    QString currentTitle() const { return m_rowTitle; }
     // Decided by comparing the text with what the file holds, so undoing
     // back to the saved text is clean again.
     bool dirty() const { return !m_currentId.isEmpty() && m_currentText != m_savedText; }
@@ -52,6 +57,8 @@ signals:
 
 private slots:
     void saveCurrent();
+    // Merge in what another editor or a sync daemon did to the folder.
+    void rescan();
 
 private:
     struct Note {
@@ -84,4 +91,6 @@ private:
     QString m_search;
     bool m_saveFailed = false;
     QTimer m_autosave;
+    QFileSystemWatcher m_watcher;
+    QTimer m_rescan;
 };

@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QRandomGenerator>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -34,6 +35,83 @@ Backend::Backend(const QString &notesDirectory, QObject *parent)
     connect(&m_autosave, &QTimer::timeout, this, &Backend::saveCurrent);
     // Quitting must not lose the last half-second of typing.
     connect(qApp, &QCoreApplication::aboutToQuit, this, &Backend::saveCurrent);
+
+    // The folder is the user's: another editor or a sync daemon may change it
+    // while Jot is open. Changes merge in a beat after they settle; typing
+    // always outranks the disk.
+    m_rescan.setSingleShot(true);
+    m_rescan.setInterval(250);
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_rescan.start(); });
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] { m_rescan.start(); });
+    connect(&m_rescan, &QTimer::timeout, this, &Backend::rescan);
+    rescan(); // registers the watch; the merge finds nothing new yet
+}
+
+void Backend::rescan() {
+    const QDir directory(m_directory);
+    const QFileInfoList onDisk = directory.entryInfoList({QStringLiteral("*.txt")}, QDir::Files);
+
+    // Watch the folder, its parent, and every file: a folder watch alone
+    // misses an editor that rewrites a file in place, and a folder replaced
+    // wholesale (a sync daemon) takes its watch with it, so the whole set is
+    // re-armed on every pass. Our own saves echo back here, and the content
+    // compare below finds them unchanged.
+    for (const QString &path : {m_directory, QFileInfo(m_directory).absolutePath()})
+        if (QFileInfo::exists(path) && !m_watcher.directories().contains(path))
+            m_watcher.addPath(path);
+    QSet<QString> keep;
+    for (const QFileInfo &info : onDisk) {
+        keep.insert(info.completeBaseName());
+        if (!m_watcher.files().contains(info.absoluteFilePath()))
+            m_watcher.addPath(info.absoluteFilePath());
+    }
+
+    bool rowsChanged = false;
+    for (const QFileInfo &info : onDisk) {
+        const QString id = info.completeBaseName();
+        QFile file(info.absoluteFilePath());
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QString text = QString::fromUtf8(file.readAll());
+        Note *note = find(id);
+        const QDateTime born = info.birthTime().isValid() ? info.birthTime() : info.lastModified();
+        if (!note) {
+            Note added;
+            added.id = id;
+            added.text = text;
+            added.stamp = born.toMSecsSinceEpoch();
+            m_notes.append(added);
+            rowsChanged = true;
+            continue;
+        }
+        if (text == note->text)
+            continue;
+        note->text = text;
+        note->stamp = born.toMSecsSinceEpoch();
+        rowsChanged = true;
+        // The open note follows the disk only while it is still clean; once
+        // there is typing it has not saved, the typing wins and its next
+        // autosave writes over the stranger, as it always did.
+        if (id == m_currentId && m_currentText == m_savedText) {
+            m_currentText = m_savedText = text;
+            m_rowTitle = titleFor(text);
+            m_rowSnippet = snippetFor(text);
+            emit currentTextChanged();
+        }
+    }
+
+    // A file deleted elsewhere leaves the list — except the note in hand,
+    // which Jot keeps and its next save writes back.
+    for (qsizetype i = m_notes.size() - 1; i >= 0; --i)
+        if (m_notes.at(i).id != m_currentId && !keep.contains(m_notes.at(i).id)) {
+            m_notes.removeAt(i);
+            rowsChanged = true;
+        }
+
+    if (rowsChanged) {
+        sortNotes();
+        emit notesChanged();
+    }
 }
 
 void Backend::load() {
@@ -236,7 +314,15 @@ void Backend::deleteCurrent() {
     if (m_currentId.isEmpty())
         return;
     m_autosave.stop();
-    QFile::remove(filePath(m_currentId));
+    const QString path = filePath(m_currentId);
+    // A folder that will not let the file go (read-only, held elsewhere) keeps
+    // the note and hears about it, instead of losing it now and meeting it
+    // again after the next start. An unsaved note has no file to fail on.
+    if (QFile::exists(path) && !QFile::remove(path)) {
+        m_saveFailed = true;
+        emit saveFailedChanged();
+        return;
+    }
     m_notes.removeIf([this](const Note &note) { return note.id == m_currentId; });
     m_saveFailed = false;
     const QStringList ids = visibleIds();

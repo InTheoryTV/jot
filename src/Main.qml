@@ -47,6 +47,11 @@ ApplicationWindow {
             editor.text = backend.currentText
             editor.cursorPosition = 0
         }
+        // A disk edit Jot adopted (only ever while the note was clean) moves
+        // into the editor too; typing never triggers this signal.
+        function onCurrentTextChanged() {
+            editor.text = backend.currentText
+        }
     }
 
     // Right-to-left languages mirror the window; the Translator sets the

@@ -9,6 +9,9 @@ to the network, and your notes stay readable by any editor, backup tool, or
 sync daemon. The first line of a note is its title and the row in the list;
 saving is automatic a beat after you stop typing, written atomically so a
 full disk or a read-only folder fails the save instead of truncating a note.
+Jot watches the folder: a note added or edited elsewhere appears a beat
+later, and a note you have not changed follows that edit; a note holding
+unsaved typing keeps your typing, which its next save writes.
 
 The window follows the desktop's Omarchy theme and language live, including
 right-to-left layouts, and its corners match Hyprland's rounding.
