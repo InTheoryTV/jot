@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 — 2026-12-24
+
+- Opening Jot when notes already exist starts a blank one, cursor in it,
+  so a paste has a place to land. Bringing a running Jot forward leaves
+  that note where it is.
+- Opening any other note puts the cursor on a new line at the bottom and
+  scrolls that line into view. A note that already ended on its own line
+  is left as it was, and a blank note stays blank.
+
 ## 0.1.1 — 2026-12-16
 
 - Send-to-agent framing rewritten: the agent is told the note is a day's

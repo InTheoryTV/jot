@@ -13,6 +13,13 @@ Jot watches the folder: a note added or edited elsewhere appears a beat
 later, and a note you have not changed follows that edit; a note holding
 unsaved typing keeps your typing, which its next save writes.
 
+Opening Jot when notes are already there starts a blank one, cursor in
+it, so the first paste has a place to land. Bringing a running Jot
+forward leaves that note where it is. Opening any other note puts the
+cursor on a new line at the bottom and scrolls that line into view. A
+note that already ended on its own line is left as it was, and a blank
+note stays blank.
+
 The window follows the desktop's Omarchy theme and language live, including
 right-to-left layouts, and its corners match Hyprland's rounding.
 

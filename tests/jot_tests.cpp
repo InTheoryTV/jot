@@ -814,7 +814,8 @@ private slots:
         QTRY_VERIFY(!welcome->property("visible").toBool());
 
         // A second note, then Alt+Down and Alt+Up walk between them: the
-        // newest note is on top, so Down reaches the older one.
+        // newest note is on top, so Down reaches the older one. Arriving
+        // puts the caret on a fresh line at the end, which the note keeps.
         QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
         // A brand-new note holds no words yet, so the agent button waits.
         QCOMPARE(agentButton->property("enabled").toBool(), false);
@@ -822,9 +823,13 @@ private slots:
         QTRY_VERIFY(!backend.dirty());
         QCOMPARE(backend.notes().size(), 2);
         QTest::keyClick(window, Qt::Key_Down, Qt::AltModifier);
-        QCOMPARE(editor->property("text").toString(), QString("Groceries\nOat milk"));
+        const QString groceries = QStringLiteral("Groceries\nOat milk\n");
+        QCOMPARE(editor->property("text").toString(), groceries);
+        QTRY_COMPARE(editor->property("cursorPosition").toInt(), groceries.size());
         QTest::keyClick(window, Qt::Key_Up, Qt::AltModifier);
-        QCOMPARE(editor->property("text").toString(), QString("Ideas"));
+        const QString ideas = QStringLiteral("Ideas\n");
+        QCOMPARE(editor->property("text").toString(), ideas);
+        QTRY_COMPARE(editor->property("cursorPosition").toInt(), ideas.size());
 
         // Ctrl+F searches; the note that no longer matches gives up the editor.
         QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
@@ -832,7 +837,7 @@ private slots:
         QVERIFY(search->property("activeFocus").toBool());
         typeText(window, "grocer");
         QCOMPARE(backend.notes().size(), 1);
-        QCOMPARE(editor->property("text").toString(), QString("Groceries\nOat milk"));
+        QCOMPARE(editor->property("text").toString(), groceries);
         // Escape clears the search and hands the keyboard back to the editor.
         QTest::keyClick(window, Qt::Key_Escape);
         QCOMPARE(search->property("text").toString(), QString(""));
@@ -856,7 +861,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(backend.notes().size(), 1);
         QVERIFY(!noteFiles(dir.path() + "/notes").contains(deleted + ".txt"));
-        QCOMPARE(editor->property("text").toString(), QString("Ideas"));
+        QCOMPARE(editor->property("text").toString(), ideas);
         // Let the dialog finish closing: while a modal popup is up, keys go
         // to it, not to the window's Shortcuts.
         QTRY_VERIFY(!dialog->property("visible").toBool());
@@ -867,6 +872,69 @@ private slots:
         QTRY_VERIFY(help->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+
+    void windowStartsOnABlankNoteAndLandsAtTheEnd() {
+        QTemporaryDir dir;
+        const QString notes = dir.path() + "/notes";
+        QVERIFY(QDir().mkpath(notes));
+        QVERIFY(write(notes + "/older.txt", "Older\nstill there"));
+        QString longNote;
+        for (int i = 0; i < 80; ++i)
+            longNote += QStringLiteral("line %1\n").arg(i);
+        longNote += QStringLiteral("last line"); // no trailing newline yet
+        QVERIFY(write(notes + "/newer.txt", longNote.toUtf8()));
+
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path() + "/theme");
+        Backend backend(notes);
+        Agent agent(dir.path() + "/fake-prompt");
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("agent", &agent);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        // Notes were already on disk, so the launch opens a blank one and
+        // leaves the shortcut list shut. The keyboard is in that blank note.
+        auto *welcome = window->findChild<QObject *>("help");
+        QVERIFY(welcome);
+        QVERIFY(!welcome->property("opened").toBool());
+        QCOMPARE(backend.notes().size(), 3);
+        auto *editor = item(window->contentItem(), "editor");
+        QVERIFY(editor);
+        QCOMPARE(editor->property("text").toString(), QString());
+        QVERIFY(editor->property("activeFocus").toBool());
+        QCOMPARE(editor->property("cursorPosition").toInt(), 0);
+
+        // Down reaches the note that was current before the blank one. The
+        // caret sits on a new line at the bottom, and that line is in view.
+        QTest::keyClick(window, Qt::Key_Down, Qt::AltModifier);
+        const QString landed = longNote + u'\n';
+        QTRY_COMPARE(editor->property("text").toString(), landed);
+        QTRY_COMPARE(editor->property("cursorPosition").toInt(), landed.size());
+        auto *scroll = item(window->contentItem(), "editorScroll");
+        QVERIFY(scroll);
+        QTRY_VERIFY(scroll->property("contentY").toDouble() > 0);
+        const double shown = scroll->property("contentY").toDouble() + scroll->height();
+        QVERIFY(shown + 1 >= scroll->property("contentHeight").toDouble());
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

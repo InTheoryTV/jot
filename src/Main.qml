@@ -9,7 +9,9 @@ ApplicationWindow {
     height: 680
     minimumWidth: 640
     minimumHeight: 460
-    visible: true
+    // Shown only after the opening note is chosen, so the window never
+    // flashes the newest note and then jumps to a blank one.
+    visible: false
     title: backend.currentId === "" || backend.currentTitle === "" ? "Jot"
                                                                     : backend.currentTitle + " — Jot"
     color: theme.background
@@ -22,10 +24,22 @@ ApplicationWindow {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
 
     // A fresh install, nothing to type into yet: say what the keys are once,
-    // on the one screen where nobody could know them. Launches that have
-    // notes to show never see this unprompted.
-    Component.onCompleted: if (backend.notes.length === 0)
-        help.open()
+    // on the one screen where nobody could know them. A launch that already
+    // has notes opens a blank one instead of the newest, so the first paste
+    // has a place to land. Coming back to a running Jot only focuses this
+    // window, and that blank note is still the one in front.
+    Component.onCompleted: {
+        // The blank note is chosen while the window is still hidden, then
+        // the window appears. Help opens only once the window is up:
+        // opening it sooner leaves Escape unable to close it.
+        if (backend.notes.length !== 0)
+            backend.newNote()
+        visible = true
+        if (backend.notes.length === 0)
+            help.open()
+        else
+            editor.forceActiveFocus()
+    }
 
     // Jot is an app you type into, so every shortcut carries a modifier and
     // the editor keeps the bare keys.
@@ -51,13 +65,42 @@ ApplicationWindow {
         // other way, through setText, which never re-fires this signal.
         function onCurrentIdChanged() {
             editor.text = backend.currentText
-            editor.cursorPosition = 0
+            landAtEnd()
         }
         // A disk edit Jot adopted (only ever while the note was clean) moves
-        // into the editor too; typing never triggers this signal.
+        // into the editor too; typing never triggers this signal. A trailing
+        // newline the editor just added so the caret has a fresh line is the
+        // same note, and must not be reloaded out from under the caret.
         function onCurrentTextChanged() {
-            editor.text = backend.currentText
+            const body = backend.currentText
+            if (editor.text !== body && editor.text !== body + "\n")
+                editor.text = body
         }
+    }
+
+    // Arriving at a note leaves the caret on a fresh line at the bottom, in
+    // view, so a paste continues the note. A note that already ends on its
+    // own line gains no second one. An empty note stays empty.
+    function landAtEnd() {
+        // Written now, not a beat later, so the status line does not flip
+        // to Unsaved and back just because a note was opened.
+        function settle() {
+            if (editor.text.length > 0 && !editor.text.endsWith("\n")) {
+                editor.insert(editor.length, "\n")
+                backend.saveNow()
+            }
+            editor.cursorPosition = editor.length
+        }
+        settle()
+        Qt.callLater(function() {
+            settle()
+            const room = editorScroll.contentHeight - editorScroll.height
+            editorScroll.contentY = Math.max(0, room)
+        })
+        // Search keeps the keyboard while a query is being typed. The help
+        // and the delete question do too.
+        if (!searchField.activeFocus && !help.opened && !deleteDialog.opened)
+            editor.forceActiveFocus()
     }
 
     // Right-to-left languages mirror the window; the Translator sets the
@@ -208,6 +251,7 @@ ApplicationWindow {
 
                         Flickable {
                             id: editorScroll
+                            objectName: "editorScroll"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
